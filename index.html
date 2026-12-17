@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Karteikarten</title>
+<meta name="theme-color" content="#e9eaec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141517" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Karteikarten">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#0d0e10,#ececee);--mute:light-dark(#5d6168,#9a9ea6);--card:light-dark(#fff,#202226);--line:light-dark(#d3d5d9,#2e3035);--acc:#ff4f00;--accInk:#fff;--soft:light-dark(#f5f5f6,#1a1c1f);--bad:light-dark(#c22,#ff6b6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{padding-left:max(16px,env(safe-area-inset-left));display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:18px max(16px,calc((100% - 1100px)/2));padding-top:max(18px,env(safe-area-inset-top))}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.05;font-weight:600;margin:0;letter-spacing:-.02em;flex:1 1 auto}
+nav{display:flex;background:var(--card);border-radius:12px;padding:4px;gap:4px;flex-wrap:wrap}
+nav button{min-height:44px;padding:0 16px;border-radius:9px;font-weight:500;color:var(--mute)}
+nav button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btn{min-height:48px;padding:0 20px;border-radius:12px;font-weight:600;background:var(--card);border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.pri{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+.btn.dark{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.sm{min-height:40px;padding:0 14px;font-size:15px}
+.btn:disabled{opacity:.45;cursor:default}
+main{padding:0 max(16px,calc((100% - 1100px)/2)) 48px}
+section[hidden]{display:none}
+.note{color:var(--mute);font-size:14px}
+h2{font-size:clamp(24px,3.4vw,32px);line-height:1.1;margin:0;font-weight:600;letter-spacing:-.02em}
+h3{font-size:17px;margin:0;font-weight:600}
+/* Stapelwahl */
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px;scrollbar-width:none}
+.chips button{flex:none;min-height:40px;padding:0 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:15px;white-space:nowrap}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips b{color:var(--acc);font-weight:600;margin-inline-start:6px}
+.chips button[aria-pressed=true] b{color:inherit}
+/* Lernen */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:var(--line);border-radius:14px;overflow:hidden;margin-bottom:22px}
+.stats div{background:var(--card);padding:12px 16px}
+.stats b{display:block;font-size:clamp(24px,4vw,34px);font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.stats span{font-size:14px;color:var(--mute)}
+.stats .due b{color:var(--acc)}
+.stage{display:grid;justify-items:center;align-content:start;min-height:min(62vh,560px);gap:18px;padding:8px 0}
+.fc{width:min(100%,720px);min-height:clamp(260px,42vh,420px);background:var(--card);border-radius:18px;box-shadow:0 1px 2px #0002,0 18px 40px -18px #0005;position:relative;overflow:hidden;display:flex;flex-direction:column;padding:clamp(22px,4.5vw,40px);padding-inline-start:clamp(30px,5vw,48px);gap:18px}
+.fc::after{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--acc)}
+.fc .tag{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--mute)}
+.fc .tag span:last-child{background:var(--soft);padding:2px 10px;border-radius:99px}
+.fc .fr{font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:auto 0;overflow-wrap:anywhere}
+.fc .fr.l{font-size:clamp(24px,4.4vw,36px)}.fc .fr.m{font-size:clamp(20px,3.2vw,27px)}.fc .fr.s{font-size:clamp(17px,2.4vw,21px)}
+.fc .bk{border-top:2px dashed var(--line);padding-top:16px;font-size:clamp(17px,2.4vw,20px);overflow-wrap:anywhere}
+.fc img{max-width:100%;max-height:300px;border-radius:10px;align-self:flex-start;background:var(--soft)}
+.rate{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:min(100%,720px)}
+.rate button{min-height:64px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-weight:600;display:grid;place-content:center;line-height:1.2}
+.rate button small{font-weight:400;color:var(--mute);font-size:13px}
+.rate .r0{border-color:var(--bad);color:var(--bad)}.rate .r2{background:var(--ink);color:var(--bg);border-color:var(--ink)}.rate .r2 small{color:inherit;opacity:.7}
+.bar{width:min(100%,720px);height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);transition:width .3s}
+.idle{width:min(100%,720px);text-align:center;display:grid;gap:16px;justify-items:center;padding-top:4vh}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+.seg{display:inline-flex;background:var(--card);border-radius:12px;padding:4px;gap:4px;flex-wrap:wrap;justify-content:center;align-items:center}
+.seg>span{font-size:14px;color:var(--mute);padding:0 8px}
+.seg button{min-height:40px;padding:0 14px;border-radius:9px;font-size:15px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--soft);color:var(--ink);font-weight:600;box-shadow:inset 0 0 0 1px var(--line)}
+.weak{width:100%;text-align:start;background:var(--card);border-radius:14px;padding:14px 18px}
+.weak ul{list-style:none;margin:8px 0 0;padding:0}
+.weak li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line)}
+.weak li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.weak li span:last-child{flex:none}
+/* Kartei */
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
+.tools input,.tools select{flex:1 1 200px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:16px}
+.tools select{flex:0 1 240px}
+.list{display:grid;gap:8px}
+.item{background:var(--card);border-radius:12px;padding:12px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;text-align:start;width:100%;border:1px solid transparent;align-items:center}
+.item:hover{border-color:var(--line)}
+.item b{font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.item span.a{color:var(--mute);font-size:14px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;grid-column:1}
+.item .side{grid-row:1/3;grid-column:2;display:grid;justify-items:end;gap:4px;font-size:13px;color:var(--mute)}
+.lvl{display:inline-flex;gap:3px}.lvl i{width:12px;height:4px;border-radius:2px;background:var(--line)}.lvl i.on{background:var(--acc)}
+.empty{background:var(--card);border-radius:18px;padding:32px;text-align:center;display:grid;gap:14px;justify-items:center}
+/* Import */
+.imp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.panel{background:var(--card);border-radius:18px;padding:20px;display:grid;gap:14px}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center;display:grid;gap:8px;justify-items:center;cursor:pointer;position:relative;color:var(--mute)}
+.drop.over{border-color:var(--acc);background:var(--soft)}
+.drop b{color:var(--ink);font-size:18px}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.files{display:flex;flex-wrap:wrap;gap:6px}
+.files span{background:var(--soft);border-radius:8px;padding:4px 6px 4px 10px;font-size:14px;display:inline-flex;align-items:center;gap:4px}
+.files button{width:32px;height:32px;border-radius:6px;color:var(--mute)}
+.prog{display:grid;gap:8px}
+.prog .bar{width:100%}
+.gen{display:grid;gap:10px;margin-top:18px}
+.gen .hd{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--card);border-radius:14px;padding:12px 16px;position:sticky;top:0;z-index:2;box-shadow:0 6px 14px -10px #0004}
+.gc{background:var(--card);border-radius:14px;padding:12px;display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
+.gc.off{opacity:.5}
+.gc input[type=checkbox]{width:26px;height:26px;margin:9px;accent-color:var(--acc)}
+.gc textarea{width:100%;font-size:16px;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:9px 11px;resize:vertical;min-height:70px;field-sizing:content}
+.gc textarea:first-of-type{font-weight:600}
+/* Dialog & Formular */
+dialog{border:0;border-radius:20px;padding:0;width:min(600px,calc(100% - 24px));background:var(--card);color:var(--ink);box-shadow:0 30px 80px #0006}
+dialog::backdrop{background:#0008}
+dialog form{padding:22px;display:grid;gap:12px;max-height:88vh;overflow:auto}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+label input,label textarea,label select{font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:46px;width:100%}
+.photo{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.photo img{width:120px;border-radius:8px}
+.photo label.btn{color:var(--ink);font-size:15px;position:relative}
+.photo input{position:absolute;opacity:0;width:1px;height:1px}
+.acts{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:6px}
+.danger{color:var(--bad)}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-size:15px;z-index:9;max-width:calc(100% - 32px)}
+@media(max-width:760px){.imp{grid-template-columns:1fr}.gc{grid-template-columns:44px minmax(0,1fr)}.gc textarea:last-of-type{grid-column:2}}
+@media(max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.rate{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Karteikarten</h1>
+  <nav aria-label="Ansicht">
+    <button data-view="learn" aria-pressed="true">Lernen</button>
+    <button data-view="import" aria-pressed="false">Aus Unterlagen</button>
+    <button data-view="deck" aria-pressed="false">Kartei <span id="cnt"></span></button>
+  </nav>
+  <button class="btn" id="setBtn" aria-label="Einstellungen und Sicherung">Einstellungen</button>
+  <button class="btn pri" id="add">+ Karte</button>
+</header>
+<main>
+  <section id="learn">
+    <div class="chips" id="chips" role="group" aria-label="Fächer wählen"></div>
+    <p class="note" id="selNote" style="margin:-6px 0 14px"></p>
+    <div class="stats" id="stats"></div>
+    <div class="stage" id="stage"><p class="note">Lade Karten…</p></div>
+  </section>
+
+  <section id="import" hidden>
+    <div class="imp">
+      <div class="panel">
+        <h2>Karten aus Vorlesungsunterlagen</h2>
+        <p class="note" style="margin:0">Lade Skript, Folien oder Mitschrift hoch. Claude liest sie und schlägt Frage-Antwort-Karten vor, die du vor dem Übernehmen prüfen und ändern kannst.</p>
+        <label class="drop" id="drop"><b>PDF, Fotos oder Textdateien wählen</b><span>oder hierher ziehen · mehrere Dateien möglich</span><input id="iFiles" type="file" multiple accept=".pdf,application/pdf,image/*,.txt,.md,text/plain,text/markdown"></label>
+        <div class="files" id="fileList"></div>
+        <label>…oder Text einfügen<textarea id="iText" rows="5" placeholder="Abschnitt aus dem Skript hier einfügen"></textarea></label>
+      </div>
+      <div class="panel">
+        <label>Fach<input id="iDeck" list="deckNames" autocomplete="off" placeholder="z. B. Makroökonomie"></label>
+        <div style="display:grid;gap:6px"><span class="note">Wie viele Karten?</span><div class="seg" id="iAmount" role="group" aria-label="Menge">
+          <button type="button" data-amt="few" aria-pressed="false">Nur Kernpunkte</button><button type="button" data-amt="normal" aria-pressed="true">Normal</button><button type="button" data-amt="many" aria-pressed="false">Ausführlich</button></div></div>
+        <label>Worauf achten? (optional)<input id="iFocus" autocomplete="off" placeholder="z. B. nur Definitionen und Formeln, Kapitel 3"></label>
+        <button class="btn pri" id="iGo">Karteikarten erstellen</button>
+        <div class="prog" id="iProg" hidden><div class="bar"><i id="iBar" style="width:0"></i></div><div class="row" style="justify-content:space-between"><span class="note" id="iMsg"></span><button class="btn sm" id="iStop" type="button" hidden>Stopp</button></div></div>
+        <p class="note" id="iNoAi" hidden style="margin:0">Für die automatische Erstellung brauchst du einen Anthropic-API-Schlüssel (unter „Einstellungen“). Ohne Schlüssel kannst du unten eine Liste einfügen.</p>
+        <details id="iManual">
+          <summary>Ohne KI: Liste einfügen</summary>
+          <div style="display:grid;gap:10px">
+            <p class="note" style="margin:0">Eine Karte pro Zeile, Frage und Antwort getrennt durch Tabulator, „ ; “ oder „ :: “. Exporte aus Anki oder Quizlet passen meist direkt.</p>
+            <label>Liste<textarea id="iList" rows="6" placeholder="Was ist Inflation? ; Anhaltender Anstieg des Preisniveaus"></textarea></label>
+            <button class="btn" id="iParse" type="button">Liste prüfen</button>
+          </div>
+        </details>
+      </div>
+    </div>
+    <div class="gen" id="gen"></div>
+  </section>
+
+  <section id="deck" hidden>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Karten durchsuchen…" aria-label="Suchen">
+      <select id="qDeck" aria-label="Fach filtern"></select>
+      <button class="btn danger" id="delDeck" hidden>Fach löschen</button>
+    </div>
+    <div id="list"></div>
+  </section>
+</main>
+<datalist id="deckNames"></datalist>
+
+<dialog id="ed">
+  <form id="edf" method="dialog">
+    <h2 id="edT">Neue Karte</h2>
+    <label>Fach<input id="fDeck" list="deckNames" autocomplete="off" required></label>
+    <label>Vorderseite (Frage)<textarea id="fFront" rows="3" required></textarea></label>
+    <label>Rückseite (Antwort)<textarea id="fBack" rows="4"></textarea></label>
+    <div class="photo">
+      <img id="fImg" alt="" hidden>
+      <label class="btn">Bild hinzufügen<input id="fFile" type="file" accept="image/*"></label>
+      <button type="button" class="btn" id="fNoImg" hidden>Bild entfernen</button>
+    </div>
+    <div class="acts">
+      <button type="button" class="btn danger" id="fDel" hidden>Löschen</button>
+      <span class="row" style="margin-inline-start:auto">
+        <button type="button" class="btn" id="fCancel">Abbrechen</button>
+        <button type="submit" class="btn pri" id="fSave">Speichern</button>
+      </span>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="st">
+  <form id="stf" method="dialog">
+    <h2>Einstellungen</h2>
+    <h3>KI-Erstellung</h3>
+    <p class="note" style="margin:0">Die Karten aus Unterlagen erzeugt Claude über die Anthropic-API. Dafür brauchst du einen eigenen API-Schlüssel aus der Anthropic Console (console.anthropic.com → API Keys). Abgerechnet wird nach Verbrauch über dein Console-Konto, getrennt von einem Claude-Abo. Der Schlüssel bleibt nur auf diesem Gerät gespeichert und wird nur an Anthropic gesendet.</p>
+    <a class="note" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Zur Anthropic Console</a>
+    <label>API-Schlüssel<input id="sKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></label>
+    <label>Modell<select id="sModel">
+      <option value="claude-opus-5-5">Claude Opus 5.5 – beste Qualität (Standard)</option>
+      <option value="claude-sonnet-5-5">Claude Sonnet 5.5 – günstiger</option>
+      <option value="claude-haiku-5-5">Claude Haiku 5.5 – am günstigsten, einfacher</option>
+    </select></label>
+    <h3 style="margin-top:8px">Sicherung</h3>
+    <p class="note" style="margin:0">Deine Karten liegen nur in diesem Browser. Sichere sie ab und zu als Datei, zum Beispiel in iCloud Drive. Über „Wiederherstellen“ kannst du auch die Sicherung aus der Claude-Version einlesen.</p>
+    <div class="row" style="justify-content:flex-start">
+      <button type="button" class="btn" id="sExport">Sichern (Datei)</button>
+      <label class="btn" style="color:var(--ink);font-size:16px;position:relative">Wiederherstellen<input id="sImport" type="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label>
+    </div>
+    <details><summary>Sicherung als Text einfügen</summary>
+      <div style="display:grid;gap:8px"><textarea id="sPaste" rows="4" aria-label="Sicherung als Text" style="font-size:16px;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px"></textarea><button type="button" class="btn" id="sPasteGo">Einlesen</button></div>
+    </details>
+    <p class="note" id="sInfo" style="margin:0"></p>
+    <div class="acts"><span></span><button class="btn pri" value="ok">Fertig</button></div>
+  </form>
+</dialog>
+
+<dialog id="cf">
+  <form method="dialog">
+    <h2 id="cfH">Löschen?</h2>
+    <p id="cfT" style="margin:0"></p>
+    <div class="acts"><button class="btn" value="no">Behalten</button><button class="btn pri" value="yes">Löschen</button></div>
+  </form>
+</dialog>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+const DAY = 864e5, MIN = 6e4, LS = 'vk-cards-v1', LSP = 'vk-prefs-v1', LSG = 'vk-gen-v1';
+const PRACTICE_SIZE = 20;
+
+let cards = new Map(), loaded = false;
+const LSK = 'kk-api-key', LSM = 'kk-model';
+const getKey = () => { try { return localStorage.getItem(LSK) || ''; } catch { return ''; } };
+let prefs = {decks: [], newN: 20, amt: 'normal'};
+try { Object.assign(prefs, JSON.parse(localStorage.getItem(LSP) || '{}')); } catch {}
+if (!Array.isArray(prefs.decks)) prefs.decks = [];
+if (prefs.deck) { prefs.decks = [prefs.deck]; delete prefs.deck; }
+const savePrefs = () => { try { localStorage.setItem(LSP, JSON.stringify(prefs)); } catch {} };
+let S = {view: 'learn', queue: [], done: 0, total: 0, rev: false, prac: false, edit: null};
+let G = {items: [], deck: ''}; // Vorschau erzeugter Karten
+try { const g = JSON.parse(localStorage.getItem(LSG) || 'null'); if (g?.items) G = g; } catch {}
+const saveGen = () => { try { localStorage.setItem(LSG, JSON.stringify(G)); } catch {} };
+
+/* ---------- Ältere Visitenkarten-Einträge lesbar machen ---------- */
+function norm(c) {
+  if (c.front != null) return c;
+  return {...c, deck: c.deck || 'Allgemein',
+    front: ['Wer ist das?', c.company, c.role, c.context].filter(Boolean).join('\n'),
+    back: [c.name, c.phone, c.email, c.notes].filter(Boolean).join('\n')};
+}
+
+/* ---------- Spaced Repetition (SM-2-Variante) ---------- */
+function next(s, q) {
+  let {iv = 0, ease = 2.5, reps = 0, lapses = 0} = s || {};
+  if (q === 0) return {iv: 0, ease: Math.max(1.3, ease - .2), reps: 0, lapses: lapses + (reps > 0 ? 1 : 0)};
+  let n;
+  if (reps === 0) n = [0, 1, 1, 3][q];
+  else if (reps === 1) n = [0, 2, 3, 6][q];
+  else n = Math.max(iv + 1, iv * [0, 1.2, ease, ease * 1.35][q]);
+  return {iv: n, ease: Math.max(1.3, ease + [0, -.15, 0, .15][q]), reps: reps + 1, lapses};
+}
+function dueAt(iv) {
+  if (iv === 0) return Date.now() + 10 * MIN;
+  const f = iv >= 3 ? 0.93 + Math.random() * .14 : 1;
+  const d = new Date(Date.now() + Math.round(iv * f) * DAY); d.setHours(3, 0, 0, 0);
+  return d.getTime();
+}
+function fmtIv(iv) {
+  if (iv === 0) return '10 Min';
+  if (iv < 1.5) return '1 Tag';
+  if (iv < 14) return Math.round(iv) + ' Tage';
+  if (iv < 60) return Math.round(iv / 7) + ' Wo.';
+  if (iv < 365) return Math.round(iv / 30) + ' Mon.';
+  return (iv / 365).toFixed(1).replace('.', ',') + ' J.';
+}
+const isNew = c => !c.srs;
+const isDue = c => c.srs && c.srs.due <= Date.now();
+// Gewicht: je schwächer bzw. überfälliger, desto früher und öfter – steuert die zufällige Reihenfolge
+function weight(c) {
+  const s = c.srs; if (!s) return 1.5;
+  const over = Math.max(0, (Date.now() - s.due) / DAY) / Math.max(1, s.iv);
+  return 1 + over + s.lapses * .6 + (2.5 - s.ease) * 2.5 + 2 / (1 + s.iv);
+}
+const wshuffle = arr => arr.map(c => [Math.random() ** (1 / weight(c)), c]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+const shuffle = arr => arr.map(c => [Math.random(), c]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+const level = c => !c.srs ? 0 : c.srs.iv < 1 ? 1 : c.srs.iv < 7 ? 2 : c.srs.iv < 21 ? 3 : c.srs.iv < 60 ? 4 : 5;
+const decks = () => [...new Set([...cards.values()].map(c => c.deck || 'Allgemein'))].sort((a, b) => a.localeCompare(b, 'de'));
+const inDeck = (c, d) => !d || (c.deck || 'Allgemein') === d;
+const inSel = c => !prefs.decks.length || prefs.decks.includes(c.deck || 'Allgemein');
+const newId = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+/* ---------- Speicher (IndexedDB auf diesem Gerät) ---------- */
+const idb = (() => {
+  let p;
+  const open = () => p ||= new Promise((ok, no) => { const r = indexedDB.open('karteikarten', 1); r.onupgradeneeded = () => r.result.createObjectStore('cards', {keyPath: 'id'}); r.onsuccess = () => ok(r.result); r.onerror = () => { p = null; no(r.error); }; });
+  const tx = (mode, fn) => open().then(db => new Promise((ok, no) => { const t = db.transaction('cards', mode); const req = fn(t.objectStore('cards')); t.oncomplete = () => ok(req?.result); t.onerror = t.onabort = () => no(t.error); }));
+  return {all: () => tx('readonly', st => st.getAll()), put: list => tx('readwrite', st => { list.forEach(c => st.put(c)); }), del: ids => tx('readwrite', st => { ids.forEach(id => st.delete(id)); })};
+})();
+const saveFail = e => { toast(e?.name === 'QuotaExceededError' ? 'Speicher voll – bitte Karten oder Bilder löschen.' : 'Speichern fehlgeschlagen. Bitte erneut versuchen.'); return false; };
+function persist(c) { return idb.put([c]).then(() => true, saveFail); }
+async function persistMany(list, onStep) {
+  list.forEach(c => cards.set(c.id, c));
+  onStep?.(0);
+  return idb.put(list).then(() => list.length, e => { list.forEach(c => cards.delete(c.id)); saveFail(e); return 0; });
+}
+function removeCard(c) { cards.delete(c.id); return idb.del([c.id]).catch(() => toast('Löschen fehlgeschlagen.')); }
+const photoSrc = c => c.photo?.data?.startsWith('data:image/') ? c.photo.data : '';
+
+/* ---------- Ansichten ---------- */
+function setView(v) {
+  S.view = v;
+  for (const id of ['learn', 'import', 'deck']) $(id).hidden = v !== id;
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
+  render();
+}
+document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view); });
+
+function render() {
+  const all = [...cards.values()];
+  $('cnt').textContent = all.length ? '(' + all.length + ')' : '';
+  const ds = decks();
+  if (loaded) prefs.decks = prefs.decks.filter(d => ds.includes(d));
+  $('deckNames').innerHTML = ds.map(d => `<option value="${esc(d)}">`).join('');
+  if (S.view === 'learn') renderLearn(all, ds);
+  else if (S.view === 'deck') renderDeck(all, ds);
+  else renderGen();
+}
+
+function renderLearn(all, ds) {
+  const dueIn = d => all.filter(c => inDeck(c, d) && isDue(c)).length;
+  $('chips').hidden = ds.length < 2;
+  $('chips').innerHTML = [['', 'Querbeet'], ...ds.map(d => [d, d])].map(([k, l]) => { const n = dueIn(k); return `<button data-deck="${esc(k)}" aria-pressed="${k ? prefs.decks.includes(k) : !prefs.decks.length}">${esc(l)}${n ? `<b>${n}</b>` : ''}</button>`; }).join('');
+  $('selNote').hidden = ds.length < 2;
+  $('selNote').textContent = !prefs.decks.length ? `Querbeet: alle ${ds.length} Fächer gemischt. Tippe auf Fächer, um gezielt zu lernen.` : prefs.decks.length === 1 ? `Nur ${prefs.decks[0]}. Tippe weitere Fächer an, um sie dazuzunehmen.` : `${prefs.decks.length} Fächer gemischt: ${prefs.decks.join(', ')}.`;
+  const sel = all.filter(inSel);
+  const nNew = sel.filter(isNew).length, nDue = sel.filter(isDue).length, nGood = sel.filter(c => level(c) >= 4).length;
+  $('stats').innerHTML = [['due', nDue, 'fällig'], ['', nNew, 'neu'], ['', sel.length - nNew - nGood, 'in Arbeit'], ['', nGood, 'sitzen sicher']]
+    .map(([k, n, l]) => `<div class="${k}"><b>${n}</b><span>${l}</span></div>`).join('');
+  const st = $('stage');
+  if (!loaded) { st.innerHTML = '<p class="note">Lade Karten…</p>'; return; }
+  let cur = null;
+  while (S.queue.length && !(cur = cards.get(S.queue[0]))) S.queue.shift();
+  if (!cur) {
+    const finished = S.total > 0;
+    const startN = nDue + Math.min(nNew, prefs.newN);
+    const weak = sel.filter(c => c.srs && (c.srs.lapses > 0 || c.srs.ease < 2.3)).sort((a, b) => weight(b) - weight(a)).slice(0, 5);
+    st.innerHTML = !all.length ? `<div class="empty"><h2>Noch keine Karten</h2><p class="note" style="margin:0">Am schnellsten geht es mit deinen Vorlesungsunterlagen: hochladen, Vorschläge prüfen, fertig. Danach fragt dich die App zufällig ab und zeigt schwierige Karten öfter.</p><div class="row"><button class="btn pri" data-act="import">Aus Unterlagen erstellen</button><button class="btn" data-act="add">Karte von Hand</button></div></div>`
+    : `<div class="idle">
+        <h2>${finished ? 'Runde geschafft.' : startN ? startN + ' Karten warten auf dich' : 'Alles wiederholt für heute'}</h2>
+        <p class="note" style="margin:0">${finished ? S.done + ' Antworten in dieser Runde. ' : ''}${startN ? 'Die Reihenfolge ist zufällig; Karten, die dir schwerfallen, kommen früher und öfter.' : 'Neue Wiederholungen werden fällig, sobald es Zeit ist. Freies Üben ändert deinen Plan nicht.'}</p>
+        <div class="row">${startN ? `<button class="btn pri" data-act="start">Lernen starten</button>` : ''}<button class="btn${startN ? '' : ' dark'}" data-act="practice">Freies Üben (Schwächen)</button></div>
+        <div class="seg" role="group" aria-label="Neue Karten pro Runde"><span>Neue pro Runde</span>${[10, 20, 50].map(n => `<button data-newn="${n}" aria-pressed="${prefs.newN === n}">${n}</button>`).join('')}</div>
+        ${weak.length ? `<div class="weak"><h3>Fallen dir am schwersten</h3><ul>${weak.map(c => `<li><span>${esc(c.front.replace(/\n/g, ' '))}</span><span class="note">${c.srs.lapses ? c.srs.lapses + '× vergessen' : 'schwer'}</span></li>`).join('')}</ul></div>` : ''}
+      </div>`;
+    return;
+  }
+  const tag = S.prac ? 'Freies Üben' : isNew(cur) ? 'Neu' : cur.srs.lapses ? cur.srs.lapses + '× vergessen' : 'Wiederholung';
+  const len = cur.front.length, size = len < 70 ? 'l' : len < 180 ? 'm' : 's';
+  const src = photoSrc(cur);
+  const pct = S.total ? Math.round(100 * S.done / S.total) : 0;
+  const rate = S.rev ? `<div class="rate">${['Nochmal', 'Schwer', 'Gut', 'Leicht'].map((l, q) => `<button class="r${q}" data-q="${q}">${l}<small>${S.prac ? ['gleich wieder', 'später', 'weiter', 'weiter'][q] : fmtIv(next(cur.srs, q).iv)}</small></button>`).join('')}</div>`
+    : `<button class="btn dark" data-act="reveal" style="min-width:min(100%,320px);min-height:56px">Antwort zeigen</button>`;
+  st.innerHTML = `<div class="bar" aria-label="Fortschritt"><i style="width:${pct}%"></i></div>
+    <article class="fc"><div class="tag"><span>${esc(cur.deck || '')}</span><span>${esc(tag)}</span></div><div class="fr ${size}">${fmt(cur.front)}</div>${src ? `<img src="${esc(src)}" alt="">` : ''}${S.rev ? `<div class="bk">${fmt(cur.back || '–')}</div>` : ''}</article>
+    ${rate}<div class="row"><span class="note">${S.queue.length} übrig</span><button class="btn sm" data-act="edit">Karte bearbeiten</button><button class="btn sm" data-act="stop">Runde beenden</button></div>`;
+}
+
+function renderDeck(all, ds) {
+  $('qDeck').innerHTML = `<option value="">Alle Fächer (${all.length})</option>` + ds.map(d => `<option value="${esc(d)}">${esc(d)} (${all.filter(c => inDeck(c, d)).length})</option>`).join('');
+  if (!ds.includes($('qDeck').dataset.v)) $('qDeck').dataset.v = '';
+  $('qDeck').value = $('qDeck').dataset.v;
+  const dsel = $('qDeck').value;
+  $('delDeck').hidden = !dsel;
+  const term = $('q').value.trim().toLowerCase();
+  if (!all.length) { $('list').innerHTML = `<div class="empty"><p style="margin:0">Deine Kartei ist leer.</p><div class="row"><button class="btn pri" data-act="import">Aus Unterlagen erstellen</button><button class="btn" data-act="add">Karte von Hand</button></div></div>`; return; }
+  const list = all.filter(c => inDeck(c, dsel) && (!term || (c.front + ' ' + c.back + ' ' + c.deck).toLowerCase().includes(term))).sort((a, b) => (b.created || 0) - (a.created || 0));
+  const shown = list.slice(0, 300);
+  $('list').innerHTML = list.length ? `<div class="list">${shown.map(c => `<button class="item" data-edit="${esc(c.id)}"><b>${esc(c.front)}</b><span class="a">${esc(c.back)}</span><span class="side"><span>${esc(dsel ? '' : c.deck || '')}</span><span class="lvl" title="Lernstand">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= level(c) ? 'on' : ''}"></i>`).join('')}</span></span></button>`).join('')}</div>${list.length > 300 ? `<p class="note">Die ersten 300 von ${list.length} – nutze die Suche.</p>` : ''}` : '<p class="note">Keine Treffer.</p>';
+}
+$('q').addEventListener('input', () => render());
+$('qDeck').addEventListener('change', () => { $('qDeck').dataset.v = $('qDeck').value; render(); });
+$('delDeck').onclick = () => {
+  const d = $('qDeck').value; const list = [...cards.values()].filter(c => inDeck(c, d));
+  confirmDo('Fach löschen?', `„${d}“ mit ${list.length} Karten und ihrem Lernstand wird entfernt.`, async () => {
+    for (const c of list) await removeCard(c);
+    S.queue = S.queue.filter(id => cards.has(id)); $('qDeck').dataset.v = ''; toast('Fach gelöscht.'); render();
+  });
+};
+
+/* ---------- Lernlogik ---------- */
+function startSession(prac) {
+  const sel = [...cards.values()].filter(inSel);
+  let q;
+  if (prac) q = wshuffle(sel).slice(0, PRACTICE_SIZE);
+  else {
+    q = wshuffle(sel.filter(isDue));
+    shuffle(sel.filter(isNew)).slice(0, prefs.newN).forEach(c => q.splice(Math.floor(Math.random() * (q.length + 1)), 0, c));
+  }
+  S = {...S, queue: q.map(c => c.id), done: 0, total: q.length, rev: false, prac};
+  render();
+}
+function answer(qv) {
+  const c = cards.get(S.queue.shift()); if (!c) return render();
+  if (!S.prac) { const s = next(c.srs, qv); c.srs = {...s, due: dueAt(s.iv), last: Date.now()}; persist(c); }
+  if (qv === 0 || (S.prac && qv === 1)) {
+    S.queue.splice(Math.min(S.queue.length, (qv === 0 ? 2 : 5) + Math.floor(Math.random() * 3)), 0, c.id); S.total++;
+  }
+  S.done++; S.rev = false;
+  render();
+}
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('[data-deck]'); if (!b) return; const d = b.dataset.deck;
+  if (!d) prefs.decks = [];
+  else prefs.decks = prefs.decks.includes(d) ? prefs.decks.filter(x => x !== d) : [...prefs.decks, d];
+  if (prefs.decks.length >= decks().length) prefs.decks = [];
+  savePrefs(); S.queue = []; S.total = 0; render(); });
+$('stage').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.q) return answer(+b.dataset.q);
+  if (b.dataset.newn) { prefs.newN = +b.dataset.newn; savePrefs(); return render(); }
+  const a = b.dataset.act;
+  if (a === 'start') startSession(false);
+  else if (a === 'practice') startSession(true);
+  else if (a === 'reveal') { S.rev = true; render(); }
+  else if (a === 'stop') { S.queue = []; render(); }
+  else if (a === 'edit') openEditor(S.queue[0]);
+});
+document.addEventListener('click', e => { const b = e.target.closest('[data-act=add],[data-act=import]'); if (!b) return; if (b.dataset.act === 'add') openEditor(); else setView('import'); });
+document.addEventListener('keydown', e => {
+  if (S.view !== 'learn' || !S.queue.length || document.querySelector('dialog[open]') || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return;
+  if (!S.rev && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); S.rev = true; render(); }
+  else if (S.rev && '1234'.includes(e.key)) answer(+e.key - 1);
+});
+
+/* ---------- Editor ---------- */
+let pendingPhoto;
+function openEditor(id, restore) {
+  const c = id ? cards.get(id) : null;
+  S.edit = {id: c ? c.id : null};
+  $('edT').textContent = c ? 'Karte bearbeiten' : 'Neue Karte';
+  $('fDeck').value = restore?.deck ?? c?.deck ?? (prefs.decks[0] || decks()[0] || '');
+  $('fFront').value = restore?.front ?? c?.front ?? '';
+  $('fBack').value = restore?.back ?? c?.back ?? '';
+  pendingPhoto = undefined; showPhoto(c ? photoSrc(c) : '');
+  $('fDel').hidden = !c; $('fFile').value = '';
+  if (!$('ed').open) $('ed').showModal();
+  setTimeout(() => (c ? null : $('fDeck').value ? $('fFront') : $('fDeck'))?.focus(), 50);
+}
+function showPhoto(src) { $('fImg').hidden = !src; if (src) $('fImg').src = src; else $('fImg').removeAttribute('src'); $('fNoImg').hidden = !src; }
+$('add').onclick = () => openEditor();
+$('list').addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (b) openEditor(b.dataset.edit); });
+$('fCancel').onclick = () => $('ed').close();
+$('ed').addEventListener('close', () => { S.edit = null; });
+$('fNoImg').onclick = () => { pendingPhoto = null; showPhoto(''); };
+$('fFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { pendingPhoto = await shrink(f, 1400, .82); showPhoto(URL.createObjectURL(pendingPhoto)); } catch { toast('Dieses Bild konnte nicht gelesen werden.'); }
+});
+async function shrink(file, max, q) {
+  let img;
+  try { img = await createImageBitmap(file); }
+  catch { img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); }); }
+  const r = Math.min(1, max / Math.max(img.width, img.height));
+  const cv = document.createElement('canvas'); cv.width = Math.round(img.width * r); cv.height = Math.round(img.height * r);
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  return new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(), 'image/jpeg', q));
+}
+const blobToData = b => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
+$('edf').addEventListener('submit', async e => {
+  e.preventDefault();
+  const front = $('fFront').value.trim(), deck = $('fDeck').value.trim() || 'Allgemein';
+  if (!front) { $('fFront').focus(); return; }
+  const old = S.edit?.id ? cards.get(S.edit.id) : null;
+  const c = {id: old?.id || newId(), created: old?.created || Date.now(), deck, front, back: $('fBack').value.trim()};
+  if (old?.srs) c.srs = old.srs;
+  if (old?.photo) c.photo = old.photo;
+  $('fSave').disabled = true;
+  try {
+    if (pendingPhoto === null) delete c.photo;
+    else if (pendingPhoto) c.photo = {data: await blobToData(await shrink(pendingPhoto, 1200, .75))};
+    cards.set(c.id, c); persist(c);
+    $('ed').close(); toast(old ? 'Gespeichert.' : 'Karte angelegt.'); render();
+  } finally { $('fSave').disabled = false; }
+});
+$('fDel').onclick = () => {
+  const c = cards.get(S.edit?.id); if (!c) return;
+  confirmDo('Karte löschen?', 'Die Karte wird mit ihrem Lernstand entfernt.', () => { removeCard(c); S.queue = S.queue.filter(x => x !== c.id); $('ed').close(); toast('Gelöscht.'); render(); });
+};
+function confirmDo(h, t, fn) {
+  $('cfH').textContent = h; $('cfT').textContent = t; $('cf').returnValue = ''; $('cf').showModal();
+  $('cf').onclose = () => { if ($('cf').returnValue === 'yes') fn(); };
+}
+
+/* ---------- Aus Unterlagen erstellen ---------- */
+let files = [], ctl = null, busy = false;
+const fileKind = f => /pdf/i.test(f.type) || /\.pdf$/i.test(f.name) ? 'pdf' : /^image\//.test(f.type) || /\.(heic|jpe?g|png|webp)$/i.test(f.name) ? 'img' : 'txt';
+function addFiles(list) {
+  for (const f of list) files.push(f);
+  if (!$('iDeck').value && files[0]) $('iDeck').value = files[0].name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+  renderFiles();
+}
+function renderFiles() { $('fileList').innerHTML = files.map((f, i) => `<span>${esc(f.name)}<button type="button" data-rm="${i}" aria-label="${esc(f.name)} entfernen">✕</button></span>`).join(''); }
+$('iFiles').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+$('fileList').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { files.splice(+b.dataset.rm, 1); renderFiles(); } });
+const drop = $('drop');
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('over')));
+drop.addEventListener('drop', e => { e.preventDefault(); addFiles(e.dataTransfer.files); });
+$('iAmount').addEventListener('click', e => { const b = e.target.closest('[data-amt]'); if (!b) return; prefs.amt = b.dataset.amt; savePrefs(); syncAmt(); });
+const syncAmt = () => $('iAmount').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.amt === prefs.amt));
+syncAmt();
+
+const progress = (msg, pct) => { $('iProg').hidden = false; $('iMsg').textContent = msg; if (pct != null) $('iBar').style.width = Math.round(pct) + '%'; };
+function loadScript(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); }); }
+let pdfReady;
+function pdfjs() {
+  const base = 'vendor/';
+  return pdfReady ||= loadScript(base + 'pdf.min.js').then(() => loadScript(base + 'pdf.worker.min.js')).then(() => window.pdfjsLib).catch(e => { pdfReady = null; throw e; });
+}
+// liefert Text-Teile und Bilder (Folienfotos, gescannte Seiten)
+async function extract(signal) {
+  const texts = [], images = [];
+  const paste = $('iText').value.trim(); if (paste) texts.push(paste);
+  for (const [i, f] of files.entries()) {
+    if (signal.aborted) break;
+    const k = fileKind(f);
+    progress(`Lese ${f.name} …`, 3 + 7 * i / files.length);
+    if (k === 'txt') texts.push(await f.text());
+    else if (k === 'img') images.push(await shrink(f, 1600, .85));
+    else {
+      let lib; try { lib = await pdfjs(); } catch { throw new Error('Der PDF-Leser konnte nicht geladen werden.'); }
+      const doc = await lib.getDocument({data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false}).promise;
+      let t = '', pages = [];
+      for (let p = 1; p <= doc.numPages; p++) {
+        if (signal.aborted) break;
+        const page = await doc.getPage(p);
+        const tc = await page.getTextContent();
+        const s = tc.items.map(it => it.str + (it.hasEOL ? '\n' : ' ')).join('').replace(/[ \t]+/g, ' ').trim();
+        t += `\n\n[${f.name}, Seite ${p}]\n` + s; pages.push(page);
+        if (p % 5 === 0) progress(`Lese ${f.name}: Seite ${p} von ${doc.numPages}`);
+      }
+      const chars = t.replace(/\[[^\]]*\]/g, '').replace(/\s/g, '').length;
+      if (chars / Math.max(1, pages.length) > 80) texts.push(t);
+      else { // gescanntes PDF: Seiten als Bilder an Claude
+        for (const [n, page] of pages.slice(0, 40).entries()) {
+          if (signal.aborted) break;
+          progress(`Gescanntes PDF – bereite Seite ${n + 1} vor`);
+          const vp0 = page.getViewport({scale: 1}), vp = page.getViewport({scale: Math.min(2.5, 1600 / Math.max(vp0.width, vp0.height))});
+          const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+          await page.render({canvasContext: cv.getContext('2d'), viewport: vp}).promise;
+          images.push(await new Promise(ok => cv.toBlob(ok, 'image/jpeg', .82)));
+        }
+        if (pages.length > 40) toast('Gescanntes PDF: die ersten 40 Seiten werden verwendet.');
+      }
+    }
+  }
+  return {texts, images};
+}
+function chunk(texts, size = 14000) {
+  const out = [];
+  for (const t of texts) {
+    let cur = '';
+    for (const para of t.split(/\n{2,}/)) {
+      if (cur.length + para.length > size && cur) { out.push(cur); cur = ''; }
+      if (para.length > size) { for (let i = 0; i < para.length; i += size) out.push(para.slice(i, i + size)); }
+      else cur += (cur ? '\n\n' : '') + para;
+    }
+    if (cur.trim()) out.push(cur);
+  }
+  return out.filter(c => c.replace(/\s/g, '').length > 40);
+}
+const AMT = {few: 'Nur die wichtigsten Kernkonzepte – lieber wenige, zentrale Karten (etwa 1 Karte pro 2.000 Zeichen Text).',
+  normal: 'Alle prüfungsrelevanten Begriffe, Definitionen, Zusammenhänge und Formeln (etwa 1 Karte pro 700 Zeichen Text).',
+  many: 'Ausführlich und vollständig, auch Details, Beispiele und Abgrenzungen (etwa 1 Karte pro 350 Zeichen Text).'};
+function prompt(kind, body, part, total, seen) {
+  const focus = $('iFocus').value.trim();
+  return `Du erstellst Lernkarteikarten (wie Anki) aus Vorlesungsunterlagen für eine Studentin bzw. einen Studenten.
+
+Regeln:
+- Jede Karte prüft genau einen Gedanken: einen Begriff, eine Definition, einen Zusammenhang, eine Formel, einen Ablauf oder eine Abgrenzung.
+- Vorderseite: eine klare, eigenständig verständliche Frage (ohne „laut Folie“ o. Ä.).
+- Rückseite: kurze, präzise Antwort – höchstens 3 Sätze oder bis zu 5 Stichpunkte mit „- “ am Zeilenanfang. Wichtige Begriffe dürfen mit **fett** markiert werden.
+- Formeln als lesbarer Klartext mit Unicode (z. B. x², √, Σ, ≤, Δ), kein LaTeX.
+- Keine Karten zu Organisatorischem (Termine, Literaturlisten, Gliederung, Folientitel ohne Inhalt).
+- Schreibe in der Sprache der Unterlagen.
+- Menge: ${AMT[prefs.amt]}
+${focus ? `- Schwerpunkt der lernenden Person: ${focus}\n` : ''}${seen.length ? `- Diese Fragen gibt es schon, erstelle keine Dubletten:\n${seen.slice(-80).map(s => '  • ' + s.slice(0, 120)).join('\n')}\n` : ''}
+Antworte NUR mit einem JSON-Array, z. B.:
+[{"front":"Was versteht man unter Opportunitätskosten?","back":"Der entgangene Nutzen der besten nicht gewählten Alternative."}]
+
+${kind === 'img' ? `Die angehängten Bilder sind Folien bzw. Seiten aus den Unterlagen (Teil ${part} von ${total}). Lies den Inhalt und erstelle daraus die Karten.` : `Unterlagen (Teil ${part} von ${total}):
+"""
+${body}
+"""`}`;
+}
+const CARD_SCHEMA = {type: 'object', additionalProperties: false, required: ['cards'], properties: {cards: {type: 'array', items: {
+  type: 'object', additionalProperties: false, required: ['front', 'back'], properties: {front: {type: 'string'}, back: {type: 'string'}}}}}};
+let sdk;
+const loadSdk = () => sdk ||= import('./vendor/anthropic.js').then(m => m.default).catch(e => { sdk = null; throw e; });
+// Ein Aufruf: Text (und ggf. Bilder) rein, Karten raus
+async function askClaude(text, images, signal) {
+  const Anthropic = await loadSdk();
+  const client = new Anthropic({apiKey: getKey(), dangerouslyAllowBrowser: true});
+  let model = 'claude-opus-5-5'; try { model = localStorage.getItem(LSM) || model; } catch {}
+  const content = [];
+  for (const b of images) content.push({type: 'image', source: {type: 'base64', media_type: 'image/jpeg', data: (await blobToData(b)).split(',')[1]}});
+  content.push({type: 'text', text});
+  const params = {model, max_tokens: 32000, output_config: {effort: 'medium', format: {type: 'json_schema', schema: CARD_SCHEMA}}, messages: [{role: 'user', content}]};
+  // Bei einer Ablehnung durch Sicherheitsfilter springt automatisch ein anderes Modell ein (nicht bei Haiku verfügbar)
+  if (!model.startsWith('claude-haiku')) Object.assign(params, {betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default'});
+  const msg = await client.beta.messages.stream(params, {signal}).finalMessage();
+  if (msg.stop_reason === 'refusal') throw {code: 'refused'};
+  if (msg.stop_reason === 'max_tokens') throw {code: 'too_long'};
+  const out = msg.content.filter(b => b.type === 'text').map(b => b.text).join('');
+  return JSON.parse(out);
+}
+async function errCode(e) {
+  if (e?.code) return e.code;
+  const A = await loadSdk().catch(() => null);
+  if (!A) return 'other';
+  if (e instanceof A.APIUserAbortError) return 'cancelled';
+  if (e instanceof A.AuthenticationError) return 'auth';
+  if (e instanceof A.PermissionDeniedError) return 'auth';
+  if (e instanceof A.RateLimitError) return 'rate';
+  if (e instanceof A.APIConnectionError) return 'net';
+  if (e instanceof A.APIError && e.status === 400 && /credit|balance|billing/i.test(e.message)) return 'credit';
+  return 'other';
+}
+const ERR = {auth: 'Der API-Schlüssel wurde abgelehnt. Prüfe ihn unter „Einstellungen“.', rate: 'Zu viele Anfragen oder Limit erreicht. Versuche es in ein paar Minuten noch einmal – bisherige Vorschläge bleiben erhalten.',
+  net: 'Keine Verbindung zu Anthropic. Bist du online?', credit: 'Dein API-Guthaben reicht nicht. Lade es in der Anthropic Console auf.'};
+$('iGo').onclick = async () => {
+  if (busy) return;
+  if (!getKey()) { $('iNoAi').hidden = false; $('iManual').open = true; openSettings(); toast('Trage zuerst deinen API-Schlüssel ein.'); return; }
+  if (!files.length && !$('iText').value.trim()) { toast('Wähle zuerst Unterlagen aus oder füge Text ein.'); return; }
+  const deck = $('iDeck').value.trim(); if (!deck) { $('iDeck').focus(); toast('Gib das Fach an.'); return; }
+  busy = true; ctl = new AbortController(); const signal = ctl.signal;
+  $('iGo').disabled = true; $('iStop').hidden = false; G.deck = deck;
+  const seen = [...G.items.map(x => x.front), ...[...cards.values()].filter(c => inDeck(c, deck)).map(c => c.front)];
+  let added = 0, skipped = 0;
+  try {
+    const {texts, images} = await extract(signal);
+    const per = 5;
+    const jobs = [...chunk(texts).map(t => ['txt', t])];
+    for (let i = 0; i < images.length; i += per) jobs.push(['img', images.slice(i, i + per)]);
+    if (!jobs.length) throw new Error('In den Unterlagen wurde kein lesbarer Inhalt gefunden.');
+    for (const [i, [kind, body]] of jobs.entries()) {
+      if (signal.aborted) break;
+      progress(`Claude liest Teil ${i + 1} von ${jobs.length} · ${added} Karten bisher`, 10 + 90 * i / jobs.length);
+      try {
+        const res = await askClaude(prompt(kind, kind === 'txt' ? body : '', i + 1, jobs.length, seen), kind === 'img' ? body : [], signal);
+        const got = (Array.isArray(res) ? res : res?.cards || []).filter(x => x && typeof x.front === 'string' && x.front.trim())
+          .map(x => ({id: newId(), front: x.front.trim().slice(0, 1000), back: String(x.back ?? '').trim().slice(0, 3000), on: true}));
+        G.items.push(...got); seen.push(...got.map(x => x.front)); added += got.length; saveGen(); renderGen();
+      } catch (e) {
+        const code = await errCode(e);
+        if (code === 'cancelled' || signal.aborted) break;
+        if (ERR[code]) { toast(ERR[code]); if (code === 'auth') openSettings(); break; }
+        console.warn('Teil übersprungen', e); skipped++;
+      }
+    }
+    progress(signal.aborted ? `Gestoppt · ${added} Karten vorgeschlagen` : `Fertig · ${added} Karten vorgeschlagen${skipped ? ` · ${skipped} Teil(e) übersprungen` : ''}`, 100);
+    if (added) { files = []; renderFiles(); $('iText').value = ''; }
+  } catch (e) { progress(e?.message || 'Die Unterlagen konnten nicht gelesen werden.', 0); }
+  finally { busy = false; $('iGo').disabled = false; $('iStop').hidden = true; }
+};
+$('iStop').onclick = () => ctl?.abort();
+$('iParse').onclick = () => {
+  const lines = $('iList').value.split('\n').map(l => l.trim()).filter(Boolean);
+  const got = lines.map(l => { const m = l.split(/\t| ; |;(?=\s)|::| - (?=.)/); return m.length > 1 ? {id: newId(), front: m[0].trim(), back: m.slice(1).join(' – ').trim(), on: true} : null; }).filter(Boolean);
+  if (!got.length) { toast('Keine Zeile mit Trennzeichen gefunden.'); return; }
+  if (!G.deck) G.deck = $('iDeck').value.trim();
+  G.items.push(...got); saveGen(); $('iList').value = ''; renderGen(); toast(got.length + ' Karten zur Vorschau hinzugefügt.');
+};
+function renderGen() {
+  const n = G.items.filter(x => x.on).length;
+  $('gen').innerHTML = !G.items.length ? '' : `<div class="hd"><div><h3>${G.items.length} Vorschläge</h3><span class="note">Prüfen, Text direkt ändern, Unpassendes abwählen.</span></div>
+    <div class="row"><label style="min-width:200px">In Fach<input id="gDeck" list="deckNames" value="${esc(G.deck || $('iDeck').value)}" autocomplete="off"></label>
+    <button class="btn" type="button" id="gClear">Verwerfen</button><button class="btn pri" type="button" id="gTake" ${n ? '' : 'disabled'}>${n} übernehmen</button></div></div>
+    ${G.items.map((x, i) => `<div class="gc${x.on ? '' : ' off'}"><input type="checkbox" data-i="${i}" ${x.on ? 'checked' : ''} aria-label="Karte ${i + 1} übernehmen"><textarea data-i="${i}" data-f="front" aria-label="Vorderseite ${i + 1}">${esc(x.front)}</textarea><textarea data-i="${i}" data-f="back" aria-label="Rückseite ${i + 1}">${esc(x.back)}</textarea></div>`).join('')}`;
+}
+$('gen').addEventListener('input', e => {
+  const t = e.target, i = +t.dataset.i; if (!G.items[i]) return;
+  if (t.type === 'checkbox') { G.items[i].on = t.checked; t.parentElement.classList.toggle('off', !t.checked); const n = G.items.filter(x => x.on).length; $('gTake').textContent = n + ' übernehmen'; $('gTake').disabled = !n; }
+  else if (t.dataset.f) G.items[i][t.dataset.f] = t.value;
+  else if (t.id === 'gDeck') G.deck = t.value;
+  saveGen();
+});
+$('gen').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'gClear') confirmDo('Vorschläge verwerfen?', 'Alle ' + G.items.length + ' Vorschläge werden entfernt.', () => { G = {items: [], deck: ''}; saveGen(); renderGen(); });
+  if (b.id === 'gTake') {
+    const deck = ($('gDeck').value || '').trim() || 'Allgemein';
+    const now = Date.now();
+    const list = G.items.filter(x => x.on && x.front.trim()).map((x, k) => ({id: x.id, created: now + k, deck, front: x.front.trim(), back: x.back.trim()}));
+    b.disabled = true;
+    const ok = await persistMany(list, k => { b.textContent = `Speichere ${k} / ${list.length}`; });
+    const okIds = new Set(list.slice(0, ok).map(c => c.id));
+    G.items = G.items.filter(x => !okIds.has(x.id) && x.on); if (!G.items.length) G.deck = ''; saveGen();
+    prefs.decks = [deck]; savePrefs();
+    toast(`${ok} Karten in „${deck}“ gespeichert. Lernauswahl: nur dieses Fach.`);
+    if (ok === list.length) setView('learn'); else renderGen();
+  }
+});
+
+/* ---------- Einstellungen & Sicherung ---------- */
+function openSettings() {
+  $('sKey').value = getKey();
+  try { $('sModel').value = localStorage.getItem(LSM) || 'claude-opus-5-5'; } catch {}
+  $('sInfo').textContent = cards.size + ' Karten auf diesem Gerät.';
+  if (!$('st').open) $('st').showModal();
+}
+$('setBtn').onclick = openSettings;
+$('sKey').addEventListener('change', () => { try { localStorage.setItem(LSK, $('sKey').value.trim()); } catch {} });
+$('sModel').addEventListener('change', () => { try { localStorage.setItem(LSM, $('sModel').value); } catch {} });
+$('st').addEventListener('close', () => { try { localStorage.setItem(LSK, $('sKey').value.trim()); } catch {} });
+$('sExport').onclick = () => {
+  const data = JSON.stringify({app: 'karteikarten', version: 1, exported: new Date().toISOString(), cards: [...cards.values()]});
+  const a = document.createElement('a');
+  const d = new Date(), pad = n => String(n).padStart(2, '0');
+  a.href = URL.createObjectURL(new Blob([data], {type: 'application/json'}));
+  a.download = `karteikarten-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+};
+async function importData(text) {
+  let list;
+  try { const j = JSON.parse(text); list = Array.isArray(j) ? j : j.cards; } catch { toast('Diese Datei ist keine gültige Sicherung.'); return; }
+  list = (list || []).filter(c => c && typeof c.id === 'string').map(norm).filter(c => typeof c.front === 'string');
+  if (!list.length) { toast('Keine Karten in der Sicherung gefunden.'); return; }
+  let neu = 0;
+  for (const c of list) { const o = cards.get(c.id); if (!o) neu++; if (c.photo && !c.photo.data) delete c.photo; if (o && (o.srs?.last || 0) > (c.srs?.last || 0)) Object.assign(c, {srs: o.srs}); }
+  const ok = await persistMany(list);
+  if (ok) { toast(`${ok} Karten eingelesen (${neu} neu, ${ok - neu} aktualisiert).`); $('sInfo').textContent = cards.size + ' Karten auf diesem Gerät.'; render(); }
+}
+$('sImport').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) importData(await f.text()); });
+$('sPasteGo').onclick = () => { const t = $('sPaste').value.trim(); if (t) { importData(t); $('sPaste').value = ''; } };
+
+let tt;
+function toast(msg) { let t = document.querySelector('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); } t.textContent = msg; clearTimeout(tt); tt = setTimeout(() => t.remove(), 3800); }
+
+/* ---------- Start / Laden ---------- */
+function setCards(list) { cards = new Map(list.filter(c => c?.id).map(c => [c.id, norm(c)])); }
+async function boot() {
+  render();
+  try { setCards(await idb.all()); }
+  catch { toast('Der Speicher dieses Browsers ist nicht verfügbar (privates Surfen?). Karten werden nicht gespeichert.'); }
+  loaded = true; render();
+  try { await navigator.storage?.persist?.(); } catch {}
+}
+boot();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
