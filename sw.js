@@ -1,5 +1,5 @@
 // Offline-Unterstützung: App-Dateien werden zwischengespeichert und im Hintergrund aktualisiert.
-const CACHE = 'karteikarten-v1';
+const CACHE = 'karteikarten-v2';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
   'vendor/anthropic.js', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js'];
 

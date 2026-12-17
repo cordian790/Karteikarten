@@ -43,6 +43,7 @@ h3{font-size:17px;margin:0;font-weight:600}
 .chips button{flex:none;min-height:40px;padding:0 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:15px;white-space:nowrap}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .chips b{color:var(--acc);font-weight:600;margin-inline-start:6px}
+.chips .multi{border-style:dashed;color:var(--mute)}.chips .multi[aria-pressed=true]{border-style:solid;background:var(--soft);color:var(--ink);border-color:var(--acc)}
 .chips button[aria-pressed=true] b{color:inherit}
 /* Lernen */
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:var(--line);border-radius:14px;overflow:hidden;margin-bottom:22px}
@@ -357,9 +358,12 @@ function render() {
 function renderLearn(all, ds) {
   const dueIn = d => all.filter(c => inDeck(c, d) && isDue(c)).length;
   $('chips').hidden = ds.length < 2;
-  $('chips').innerHTML = [['', 'Querbeet'], ...ds.map(d => [d, d])].map(([k, l]) => { const n = dueIn(k); return `<button data-deck="${esc(k)}" aria-pressed="${k ? prefs.decks.includes(k) : !prefs.decks.length}">${esc(l)}${n ? `<b>${n}</b>` : ''}</button>`; }).join('');
+  if (ds.length < 3) prefs.multi = false;
+  $('chips').innerHTML = [['', 'Querbeet'], ...ds.map(d => [d, d])].map(([k, l]) => { const n = dueIn(k); return `<button data-deck="${esc(k)}" aria-pressed="${k ? prefs.decks.includes(k) : !prefs.decks.length}">${esc(l)}${n ? `<b>${n}</b>` : ''}</button>`; }).join('')
+    + (ds.length >= 3 ? `<button data-multi class="multi" aria-pressed="${!!prefs.multi}">${prefs.multi ? 'Mischen: an' : 'Mehrere mischen'}</button>` : '');
   $('selNote').hidden = ds.length < 2;
-  $('selNote').textContent = !prefs.decks.length ? `Querbeet: alle ${ds.length} Fächer gemischt. Tippe auf Fächer, um gezielt zu lernen.` : prefs.decks.length === 1 ? `Nur ${prefs.decks[0]}. Tippe weitere Fächer an, um sie dazuzunehmen.` : `${prefs.decks.length} Fächer gemischt: ${prefs.decks.join(', ')}.`;
+  $('selNote').textContent = prefs.multi ? (prefs.decks.length ? `${prefs.decks.length === 1 ? 'Gewählt: ' : prefs.decks.length + ' Fächer gemischt: '}${prefs.decks.join(', ')}. Tippe Fächer an, um sie hinzuzufügen oder zu entfernen.` : 'Tippe die Fächer an, die du zusammen lernen willst.')
+    : !prefs.decks.length ? `Querbeet: alle ${ds.length} Fächer gemischt. Tippe ein Fach an, um nur dieses zu lernen.` : `Nur ${prefs.decks[0]}. Tippe ein anderes Fach an, um zu wechseln.`;
   const sel = all.filter(inSel);
   const nNew = sel.filter(isNew).length, nDue = sel.filter(isDue).length, nGood = sel.filter(c => level(c) >= 4).length;
   $('stats').innerHTML = [['due', nDue, 'fällig'], ['', nNew, 'neu'], ['', sel.length - nNew - nGood, 'in Arbeit'], ['', nGood, 'sitzen sicher']]
@@ -437,10 +441,14 @@ function answer(qv) {
   render();
 }
 $('chips').addEventListener('click', e => {
-  const b = e.target.closest('[data-deck]'); if (!b) return; const d = b.dataset.deck;
-  if (!d) prefs.decks = [];
-  else prefs.decks = prefs.decks.includes(d) ? prefs.decks.filter(x => x !== d) : [...prefs.decks, d];
-  if (prefs.decks.length >= decks().length) prefs.decks = [];
+  const b = e.target.closest('[data-deck],[data-multi]'); if (!b) return;
+  if (b.hasAttribute('data-multi')) { prefs.multi = !prefs.multi; if (!prefs.multi && prefs.decks.length > 1) prefs.decks = prefs.decks.slice(0, 1); }
+  else {
+    const d = b.dataset.deck;
+    if (!d) { prefs.decks = []; }
+    else if (prefs.multi) prefs.decks = prefs.decks.includes(d) ? prefs.decks.filter(x => x !== d) : [...prefs.decks, d];
+    else prefs.decks = [d]; // ein Fach antippen = zu genau diesem Fach wechseln
+  }
   savePrefs(); S.queue = []; S.total = 0; render(); });
 $('stage').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
