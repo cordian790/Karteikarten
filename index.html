@@ -161,13 +161,20 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
         <label>Worauf achten? (optional)<input id="iFocus" autocomplete="off" placeholder="z. B. nur Definitionen und Formeln, Kapitel 3"></label>
         <button class="btn pri" id="iGo">Karteikarten erstellen</button>
         <div class="prog" id="iProg" hidden><div class="bar"><i id="iBar" style="width:0"></i></div><div class="row" style="justify-content:space-between"><span class="note" id="iMsg"></span><button class="btn sm" id="iStop" type="button" hidden>Stopp</button></div></div>
-        <p class="note" id="iNoAi" hidden style="margin:0">Für die automatische Erstellung brauchst du einen Anthropic-API-Schlüssel (unter „Einstellungen“). Ohne Schlüssel kannst du unten eine Liste einfügen.</p>
+        <p class="note" id="iNoAi" hidden style="margin:0">Für die Erstellung direkt in der App brauchst du einen API-Schlüssel (unter „Einstellungen“). Ohne Schlüssel geht es kostenlos über den Claude-Chat – siehe unten.</p>
         <details id="iManual">
-          <summary>Ohne KI: Liste einfügen</summary>
+          <summary>Ohne API-Schlüssel: über den Claude-Chat</summary>
           <div style="display:grid;gap:10px">
-            <p class="note" style="margin:0">Eine Karte pro Zeile, Frage und Antwort getrennt durch Tabulator, „ ; “ oder „ :: “. Exporte aus Anki oder Quizlet passen meist direkt.</p>
-            <label>Liste<textarea id="iList" rows="6" placeholder="Was ist Inflation? ; Anhaltender Anstieg des Preisniveaus"></textarea></label>
-            <button class="btn" id="iParse" type="button">Liste prüfen</button>
+            <ol class="note" style="margin:0;padding-inline-start:20px">
+              <li>„Prompt kopieren“ tippen. Die Einstellungen oben (Menge, Schwerpunkt) sind schon eingebaut.</li>
+              <li>In der Claude-App einen neuen Chat öffnen, den Prompt einfügen und dein Skript oder deine Folien anhängen.</li>
+              <li>Claudes Antwort komplett kopieren, unten einfügen und „Einlesen“ tippen.</li>
+            </ol>
+            <button class="btn" id="iPrompt" type="button">Prompt kopieren</button>
+            <textarea id="iPromptText" rows="5" readonly hidden aria-label="Prompt zum Kopieren" style="font-size:14px;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px"></textarea>
+            <label>Antwort von Claude oder eigene Liste<textarea id="iList" rows="6" placeholder="Hier Claudes Antwort einfügen – oder eine Karte pro Zeile: Frage ; Antwort"></textarea></label>
+            <button class="btn pri" id="iParse" type="button">Einlesen</button>
+            <p class="note" style="margin:0">Auch möglich: eine Karte pro Zeile, Frage und Antwort getrennt durch Tabulator, „ ; “ oder „ :: “. Exporte aus Anki oder Quizlet passen meist direkt.</p>
           </div>
         </details>
       </div>
@@ -651,7 +658,7 @@ const ERR = {auth: 'Der API-Schlüssel wurde abgelehnt. Prüfe ihn unter „Eins
   net: 'Keine Verbindung zu Anthropic. Bist du online?', credit: 'Dein API-Guthaben reicht nicht. Lade es in der Anthropic Console auf.'};
 $('iGo').onclick = async () => {
   if (busy) return;
-  if (!getKey()) { $('iNoAi').hidden = false; $('iManual').open = true; openSettings(); toast('Trage zuerst deinen API-Schlüssel ein.'); return; }
+  if (!getKey()) { $('iNoAi').hidden = false; $('iManual').open = true; $('iManual').scrollIntoView({behavior: 'smooth', block: 'start'}); return; }
   if (!files.length && !$('iText').value.trim()) { toast('Wähle zuerst Unterlagen aus oder füge Text ein.'); return; }
   const deck = $('iDeck').value.trim(); if (!deck) { $('iDeck').focus(); toast('Gib das Fach an.'); return; }
   busy = true; ctl = new AbortController(); const signal = ctl.signal;
@@ -685,10 +692,34 @@ $('iGo').onclick = async () => {
   finally { busy = false; $('iGo').disabled = false; $('iStop').hidden = true; }
 };
 $('iStop').onclick = () => ctl?.abort();
+// Prompt für den Claude-Chat: gleiche Regeln wie bei der API, Unterlagen hängt man im Chat an
+const chatPrompt = () => prompt('chat', '', 1, 1, []).replace(/Antworte NUR mit einem JSON-Array[\s\S]*$/, `Gib die Karten als JSON-Array in einem Codeblock aus, z. B.:
+[{"front":"Was versteht man unter Opportunitätskosten?","back":"Der entgangene Nutzen der besten nicht gewählten Alternative."}]
+
+Die Unterlagen hänge ich an diese Nachricht an. Wenn es sehr viel Material ist, erstelle die Karten für den ersten Teil und sag am Ende in einem Satz, ab wo ich mit „weiter“ fortsetzen soll.`);
+$('iPrompt').onclick = async () => {
+  const t = chatPrompt();
+  try { await navigator.clipboard.writeText(t); toast('Prompt kopiert. Jetzt in einem neuen Claude-Chat einfügen und Unterlagen anhängen.'); }
+  catch { $('iPromptText').hidden = false; $('iPromptText').value = t; $('iPromptText').select(); toast('Bitte den markierten Text kopieren.'); }
+};
+// Karten aus Claudes Antwort lesen (JSON, auch in Codeblöcken oder mehreren Antworten hintereinander)
+function parseJsonCards(text) {
+  const out = [];
+  const fenced = [...text.matchAll(/```(?:json)?\s*([\s\S]*?)```/g)].map(m => m[1]);
+  for (const part of fenced.length ? fenced : [text]) {
+    const i = part.indexOf('['), j = part.lastIndexOf(']');
+    let j2 = null; try { j2 = JSON.parse(i >= 0 && j > i ? part.slice(i, j + 1) : part); } catch {}
+    const arr = Array.isArray(j2) ? j2 : j2?.cards; if (Array.isArray(arr)) out.push(...arr);
+  }
+  return out.filter(x => x && typeof x.front === 'string' && x.front.trim())
+    .map(x => ({id: newId(), front: x.front.trim().slice(0, 1000), back: String(x.back ?? '').trim().slice(0, 3000), on: true}));
+}
 $('iParse').onclick = () => {
-  const lines = $('iList').value.split('\n').map(l => l.trim()).filter(Boolean);
-  const got = lines.map(l => { const m = l.split(/\t| ; |;(?=\s)|::| - (?=.)/); return m.length > 1 ? {id: newId(), front: m[0].trim(), back: m.slice(1).join(' – ').trim(), on: true} : null; }).filter(Boolean);
-  if (!got.length) { toast('Keine Zeile mit Trennzeichen gefunden.'); return; }
+  const raw = $('iList').value;
+  const json = /[\[{]\s*"/.test(raw) ? parseJsonCards(raw) : [];
+  const lines = json.length ? [] : raw.split('\n').map(l => l.trim()).filter(Boolean);
+  const got = json.length ? json : lines.map(l => { const m = l.split(/\t| ; |;(?=\s)|::| - (?=.)/); return m.length > 1 ? {id: newId(), front: m[0].trim(), back: m.slice(1).join(' – ').trim(), on: true} : null; }).filter(Boolean);
+  if (!got.length) { toast('Keine Karten erkannt. Füge Claudes Antwort komplett ein oder nutze „Frage ; Antwort“ pro Zeile.'); return; }
   if (!G.deck) G.deck = $('iDeck').value.trim();
   G.items.push(...got); saveGen(); $('iList').value = ''; renderGen(); toast(got.length + ' Karten zur Vorschau hinzugefügt.');
 };
